@@ -3,3 +3,17 @@
 .dolt/
 *.db
 .beads-credential-key
+
+# Secrets and local overrides
+.env
+.mise.local.toml
+
+# Deployment config (Slack channel/user IDs; copy from config.example.yaml)
+config.yaml
+
+# Build output
+/sf-nag
+/dist/
+
+# Build cache
+/.build/

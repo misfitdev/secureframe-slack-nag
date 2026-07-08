@@ -53,18 +53,42 @@ bd close <id>         # Complete work
 
 ## Build & Test
 
-_Add your build and test commands here_
+Toolchain is pinned via `mise` (`.mise.toml`); run `just` to list recipes.
 
 ```bash
-# Example:
-# npm install
-# npm test
+just test          # go vet ./... && go test ./...
+just build         # compile ./cmd/sf-nag to ./sf-nag (version-stamped)
+just dry-run       # run against live Secureframe/Slack, send nothing
+just hooks         # (re)install git hooks — lefthook gates + bd sync
 ```
+
+Git hooks live in `.beads/hooks/` (bd sets `core.hooksPath` there; committed so they
+travel with the repo). lefthook gates run first, then bd's sync block. `just hooks`
+applies two verified patches to lefthook's generated call, which `bd --chain` leaves
+as-is: a `|| exit 1` guard (so a failing gate aborts instead of bd swallowing its exit)
+and a fail-closed "lefthook not found" branch (so a broken setup blocks rather than
+silently skips gates). CI (`test.yml`) is the authoritative backstop — local hooks are
+bypassable with `--no-verify`.
 
 ## Architecture Overview
 
-_Add a brief overview of your project architecture_
+Single-binary CLI that reads Secureframe compliance state and nags owners over Slack.
+
+```
+cmd/sf-nag/   entrypoint: flags, env, wiring only
+internal/
+  config/       config.yaml load + validate
+  secureframe/  API client (Client) + User/Test models
+  notify/       Slack Notifier + person→ID Resolver
+  nag/          the job: Run(Options), orchestration, message templates
+```
+
+Dependency direction: `cmd` → `nag` → {`config`, `secureframe`, `notify`}. The leaf
+packages have no cross-dependencies. `--dry-run` defaults to true.
 
 ## Conventions & Patterns
 
-_Add your project-specific conventions here_
+- Domain packages under `internal/` (compiler-enforced privacy); no `pkg/`.
+- Each `foo.go` pairs with `foo_test.go` in the same package.
+- API/Slack clients are structs (`secureframe.Client`, `notify.Notifier`); tests
+  inject an `http.RoundTripper` (secureframe) or implement `notify.Resolver`.

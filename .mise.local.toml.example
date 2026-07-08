@@ -1,0 +1,5 @@
+# Copy to .mise.local.toml (gitignored) and fill in real values.
+[env]
+SECUREFRAME_ACCESS_KEY = ""
+SECUREFRAME_SECRET_KEY = ""
+SLACK_BOT_TOKEN = "xoxb-..."
