@@ -1,0 +1,40 @@
+name: release
+
+# Tag vX.Y.Z to cut a release. The SLSA L3 Go builder builds sf-nag, signs
+# non-falsifiable provenance (sf-nag.intoto.jsonl), and publishes both to the
+# GitHub Release. The finalize job adds SHA256SUMS and categorized notes.
+on:
+  push:
+    tags: ["v*"]
+
+permissions: read-all
+
+jobs:
+  build:
+    permissions:
+      id-token: write # keyless signing of provenance (Sigstore)
+      contents: write # attach binary + provenance to the release
+      actions: read # read workflow info for the provenance subject
+    uses: slsa-framework/slsa-github-generator/.github/workflows/builder_go_slsa3.yml@v2.1.0
+    with:
+      go-version-file: go.mod
+
+  finalize:
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write # upload SHA256SUMS, set release notes
+    env:
+      GH_TOKEN: ${{ github.token }}
+      REPO: ${{ github.repository }}
+      TAG: ${{ github.ref_name }}
+    steps:
+      - name: Publish checksums
+        run: |
+          gh release download "$TAG" --repo "$REPO" --pattern sf-nag --dir dist
+          (cd dist && sha256sum sf-nag > SHA256SUMS)
+          gh release upload "$TAG" --repo "$REPO" dist/SHA256SUMS
+      - name: Set categorized release notes
+        run: |
+          notes=$(gh api "repos/$REPO/releases/generate-notes" -f tag_name="$TAG" --jq .body)
+          gh release edit "$TAG" --repo "$REPO" --notes "$notes"

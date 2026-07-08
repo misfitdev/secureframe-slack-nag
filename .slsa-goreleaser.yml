@@ -1,0 +1,11 @@
+version: 1
+env:
+  - CGO_ENABLED=0
+flags:
+  - -trimpath
+goos: linux
+goarch: amd64
+binary: sf-nag
+main: ./cmd/sf-nag
+ldflags:
+  - "-X main.version={{ .Tag }}"
