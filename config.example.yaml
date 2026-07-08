@@ -1,6 +1,7 @@
 # Copy to config.yaml and fill in for your Slack workspace.
 # config.yaml is gitignored; commit it in your own deployment (these are IDs,
-# not secrets) or supply it in CI. Real secrets go in env vars — see .env.example.
+# not secrets) or supply it in CI. Real secrets go in .mise.local.toml — see
+# .mise.local.toml.example.
 
 # Company / workspace name (required by validation; appears in no message).
 company: Acme Inc

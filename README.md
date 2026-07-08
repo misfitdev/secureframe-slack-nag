@@ -20,9 +20,8 @@ It is **read-only against Secureframe** — it never mutates compliance data. It
 
 ## Requirements
 
-- Go 1.26+
-- A Secureframe API key pair (access key + secret key)
-- A Slack bot token with scopes: `users:read`, `users:read.email`, `chat:write` (the bot must be a member of any channel it posts to)
+- Go — installed by `mise install`; the exact version is pinned in `go.mod`
+- A Secureframe API key pair and a Slack bot token — see [Secrets](#secrets)
 
 ## Setup
 
@@ -30,15 +29,32 @@ It is **read-only against Secureframe** — it never mutates compliance data. It
 git clone https://github.com/misfitdev/secureframe-slack-nag
 cd secureframe-slack-nag
 
-cp config.example.yaml config.yaml   # then edit: channels, admins, etc.
-cp .env.example .env                 # then fill in the three secrets
-source .env
+cp config.example.yaml config.yaml            # channel / admin IDs (not secrets)
+cp .mise.local.toml.example .mise.local.toml  # then fill in the three secrets
 
-mise install    # Go + hook tooling (lefthook, sd)
+mise install    # Go + tooling (lefthook, sd, slsa-verifier)
 just hooks      # install git hooks (quality gates + bd sync)
 ```
 
-If you use [mise](https://mise.jdx.dev), put the secrets in `.mise.local.toml` (gitignored) instead — see `.mise.local.toml.example`.
+[mise](https://mise.jdx.dev) auto-loads the `[env]` block from `.mise.local.toml` (gitignored) whenever you enter the directory, so the secrets are available to `just dry-run` / `just run` — no `source` step and no `.env` file.
+
+## Secrets
+
+Three secrets are required. Locally they live in `.mise.local.toml` (gitignored) under `[env]`, which mise loads automatically. In CI they are repository secrets of the same names (**Settings → Secrets and variables → Actions**).
+
+| Variable | Value |
+|----------|-------|
+| `SECUREFRAME_ACCESS_KEY` | Secureframe API access key |
+| `SECUREFRAME_SECRET_KEY` | Secureframe API secret key |
+| `SLACK_BOT_TOKEN` | Slack bot token (`xoxb-…`) |
+
+### Slack bot token
+
+Create a Slack app at [api.slack.com/apps](https://api.slack.com/apps) → **OAuth & Permissions** → add the **Bot Token Scopes** `users:read`, `users:read.email`, and `chat:write` → **Install to Workspace**, then copy the **Bot User OAuth Token** (`xoxb-…`). Invite the bot to every channel it posts to (`/invite @bot-name`).
+
+### Secureframe API keys
+
+As a Super Admin, open **Company Settings → API Keys → Create API Key**, assign an owner, and generate. The **secret is shown only once** — copy it immediately (regenerate if lost). Keys inherit the owner's role, so that user must be able to read **Users** and **Tests**. Secureframe authenticates with the two values space-separated (`Authorization: <access-key> <secret-key>`) against `api.secureframe.com`.
 
 ## Usage
 
@@ -48,7 +64,7 @@ just run              # live: sends Slack notifications
 go run ./cmd/sf-nag --help   # all flags
 ```
 
-`--dry-run` defaults to **true**, so a bare `just dry-run` never sends anything. Pass `--dry-run=false` (or use `just run`) to actually notify.
+`--dry-run` defaults to **true**, so a bare `just dry-run` never sends anything. Pass `--dry-run=false` (or use `just run`) to actually notify. Secrets are read from the environment (see [Secrets](#secrets)).
 
 ### Flags
 
@@ -61,14 +77,6 @@ go run ./cmd/sf-nag --help   # all flags
 | `--verbose` | `false` | Log every record returned from Secureframe |
 | `--version` | `false` | Print version and exit |
 
-### Environment variables
-
-| Variable | Description |
-|----------|-------------|
-| `SECUREFRAME_ACCESS_KEY` | Secureframe API access key |
-| `SECUREFRAME_SECRET_KEY` | Secureframe API secret key |
-| `SLACK_BOT_TOKEN` | Slack bot token (`xoxb-...`) |
-
 ## Configuration
 
 See `config.example.yaml`. `config.yaml` is gitignored because it is deployment-specific; it holds Slack channel/user **IDs** (not secrets), so committing it in your own fork or supplying it in CI is fine.
@@ -76,18 +84,20 @@ See `config.example.yaml`. `config.yaml` is gitignored because it is deployment-
 | Key | Required | Description |
 |-----|----------|-------------|
 | `company` | yes | Workspace name (validation only) |
-| `employee_types` | yes | Secureframe employee types to include |
+| `employee_types` | yes | Secureframe `employee_type` values to include (e.g. `employee`, `contractor`) |
 | `help_channel` | yes | Channel ID referenced in messages |
 | `admin_channel` | yes | Channel that receives the summary + alerts |
 | `admin_slack_ids` | yes | User IDs that receive the summary as a DM |
 | `compliance_channel` | no | Channel for urgent/breached escalations; omit to disable |
 | `ignored_tests` | no | Secureframe test IDs to skip entirely |
 
+Channel keys take Slack **channel IDs** (`C…`/`G…`) and `admin_slack_ids` take **user IDs** (`U…`/`W…`) — not names. The app validates these at startup and exits with a clear error if any are malformed.
+
 ## Scheduling (GitHub Actions)
 
 `.github/workflows/nag.yml` runs on a weekday cron and via manual dispatch (manual defaults to a dry run). To enable it:
 
-1. Add repository secrets `SECUREFRAME_ACCESS_KEY`, `SECUREFRAME_SECRET_KEY`, `SLACK_BOT_TOKEN`.
+1. Add the three repository secrets (see [Secrets](#secrets)).
 2. Provide a `config.yaml` the workflow can read — commit it (IDs are not secrets; `git add -f config.yaml` since it's gitignored) or generate it in the job.
 3. Adjust the `cron` schedule to taste.
 
