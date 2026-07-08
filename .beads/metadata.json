@@ -1,0 +1,7 @@
+{
+  "database": "dolt",
+  "backend": "dolt",
+  "dolt_mode": "embedded",
+  "dolt_database": "secureframe_slack_nag",
+  "project_id": "201bb2e7-8360-4483-94f8-06e8b8064894"
+}
