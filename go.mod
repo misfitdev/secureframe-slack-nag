@@ -3,7 +3,7 @@ module github.com/misfitdev/secureframe-slack-nag
 go 1.26.5
 
 require (
-	github.com/slack-go/slack v0.27.0
+	github.com/slack-go/slack v0.29.0
 	gopkg.in/yaml.v3 v3.0.1
 )
 
