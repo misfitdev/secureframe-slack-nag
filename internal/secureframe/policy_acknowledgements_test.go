@@ -40,7 +40,7 @@ Other Person,In scope,,,No Outstanding Task,,
 		switch req.URL.Host {
 		case "api.secureframe.com":
 			if req.Method != http.MethodPost || req.URL.Path != "/tests/test-id/exports" ||
-				req.Header.Get("Authorization") != "ak sk" {
+				req.URL.RawQuery != "" || req.Header.Get("Authorization") != "ak sk" {
 				t.Fatalf("unexpected test export request")
 			}
 			body = strings.NewReader(`{"data":{"id":"export-id","attributes":{"status":"complete","url":"https://storage.example.com/export.zip"}}}`)

@@ -185,8 +185,11 @@ func (c *Client) ActiveUsers(verbose bool) ([]User, error) {
 			all = append(all, u)
 		}
 
-		if !morePages(len(all), len(r.Data), r.Meta.Total) || page >= maxPages {
+		if !morePages(len(all), len(r.Data), r.Meta.Total) {
 			break
+		}
+		if page >= maxPages {
+			return nil, fmt.Errorf("Secureframe users exceeded %d pages", maxPages)
 		}
 	}
 	return all, nil
@@ -217,8 +220,11 @@ func (c *Client) UserAccounts(verbose bool) ([]UserAccount, error) {
 			all = append(all, ua)
 		}
 
-		if !morePages(len(all), len(r.Data), r.Meta.Total) || page >= maxPages {
+		if !morePages(len(all), len(r.Data), r.Meta.Total) {
 			break
+		}
+		if page >= maxPages {
+			return nil, fmt.Errorf("Secureframe user accounts exceeded %d pages", maxPages)
 		}
 	}
 	return all, nil
@@ -254,8 +260,11 @@ func (c *Client) AtRiskTests(verbose bool) ([]Test, error) {
 		}
 
 		log.Printf("[tests] page %d: %d at-risk/failing test(s)", page, len(r.Data))
-		if !morePages(len(all), len(r.Data), r.Meta.Total) || page >= maxPages {
+		if !morePages(len(all), len(r.Data), r.Meta.Total) {
 			break
+		}
+		if page >= maxPages {
+			return nil, fmt.Errorf("Secureframe at-risk tests exceeded %d pages", maxPages)
 		}
 	}
 	return all, nil
@@ -374,8 +383,11 @@ func (c *Client) IncompleteTasks(verbose bool) ([]Task, error) {
 			}
 		}
 
-		if !morePages(fetched, len(r.Data), r.Meta.Total) || page >= maxPages {
+		if !morePages(fetched, len(r.Data), r.Meta.Total) {
 			break
+		}
+		if page >= maxPages {
+			return nil, fmt.Errorf("Secureframe tasks exceeded %d pages", maxPages)
 		}
 	}
 	return all, nil

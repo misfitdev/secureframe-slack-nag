@@ -37,7 +37,7 @@ func NewPeople(workspace string, emailIDs map[string]string) People {
 		byName:    make(map[string]string),
 	}
 	for email, id := range emailIDs {
-		p.byEmail[slacknotify.NormalizeEmail(email)] = id
+		p.AddEmail(email, id)
 	}
 	return p
 }
@@ -48,7 +48,8 @@ func (p People) MemberID(email string) string {
 
 func (p People) AddEmail(email, id string) {
 	email = slacknotify.NormalizeEmail(email)
-	if email != "" && id != "" && p.byEmail[email] == "" {
+	existing, exists := p.byEmail[email]
+	if email != "" && (!exists || (existing == "" && id != "")) {
 		p.byEmail[email] = id
 	}
 }
@@ -59,7 +60,7 @@ func personNameKey(name string) string {
 
 func (p People) AddName(name, id string) {
 	key := personNameKey(name)
-	if key == "" {
+	if key == "" || id == "" {
 		return
 	}
 	if existing, ok := p.byName[key]; ok && existing != id {
@@ -86,6 +87,11 @@ func (p People) AddMissingSlackProfiles(httpClient *http.Client, token, summary 
 		return nil
 	}
 	missing := make(map[string]bool)
+	for email, id := range p.byEmail {
+		if email != "" && id == "" {
+			missing[email] = true
+		}
+	}
 	for _, email := range reportEmail.FindAllString(html.UnescapeString(summary), -1) {
 		if p.emailURL(email) == "" {
 			missing[slacknotify.NormalizeEmail(email)] = true

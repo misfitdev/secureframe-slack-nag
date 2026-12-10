@@ -7,10 +7,16 @@ One or more personal compliance issues have been identified that need your atten
 {{- range .Tasks }}
 • {{ slackText .Title }}{{ with .Timing }} · {{ . }}{{ end }}
 {{- end }}
+{{- if .OmittedTasks }}
+_{{ countLabel .OmittedTasks "more task" "more tasks" }} in Secureframe._
+{{- end }}
 {{- with .Signatures }}
 • *Sign your assigned policies*{{ with .Timing }} · {{ . }}{{ end }}
 {{- range .Names }}
   – {{ slackText . }}
+{{- end }}
+{{- if $.OmittedSignatures }}
+  _{{ countLabel $.OmittedSignatures "more policy" "more policies" }} in Secureframe._
 {{- end }}
 {{- end }}
 <https://app.secureframe.com/onboard/employee|Open your tasks in Secureframe>

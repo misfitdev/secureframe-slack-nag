@@ -96,7 +96,9 @@ func buildPersonalComplianceMessage(t *template.Template, reminder personalCompl
 		HelpChannel       string
 		PersonalCount     int
 		Tasks             []taskLine
+		OmittedTasks      int
 		Signatures        *signatureLines
+		OmittedSignatures int
 		OwnedTests        []testLine
 		OwnedTestCount    int
 		OmittedOwnedTests int
@@ -127,28 +129,62 @@ func buildPersonalComplianceMessage(t *template.Template, reminder personalCompl
 		return message, err
 	}
 
-	// Keep the highest-priority tests and the footer in the same DM.
-	ownedTests := data.OwnedTests
-	var best string
-	for low, high := 0, len(ownedTests)-1; low <= high; {
-		count := low + (high-low)/2
-		data.OwnedTests = ownedTests[:count]
-		data.OmittedOwnedTests = len(ownedTests) - count
-		message, err := templates.Text(t, data)
-		if err != nil {
-			return "", err
+	// Preserve the highest-priority entries in each section. Tests are reduced
+	// first, followed by policy names and personnel tasks, so every generated DM
+	// remains deliverable even when any source collection is unusually large.
+	fitPrefix := func(total int, setCount func(int)) (string, bool, error) {
+		var best string
+		for low, high := 0, total; low <= high; {
+			count := low + (high-low)/2
+			setCount(count)
+			candidate, err := templates.Text(t, data)
+			if err != nil {
+				return "", false, err
+			}
+			if utf8.RuneCountInString(candidate) > slackTextLimit {
+				high = count - 1
+			} else {
+				best = candidate
+				low = count + 1
+			}
 		}
-		if utf8.RuneCountInString(message) > slackTextLimit {
-			high = count - 1
-		} else {
-			best = message
-			low = count + 1
+		if best != "" {
+			return best, true, nil
+		}
+		setCount(0)
+		return "", false, nil
+	}
+
+	ownedTests := slices.Clone(data.OwnedTests)
+	if len(ownedTests) > 0 {
+		if best, ok, err := fitPrefix(len(ownedTests), func(count int) {
+			data.OwnedTests = ownedTests[:count]
+			data.OmittedOwnedTests = len(ownedTests) - count
+		}); err != nil || ok {
+			return best, err
 		}
 	}
-	if best == "" {
-		return "", fmt.Errorf("personal reminder exceeds Slack's %d-character limit without owned tests", slackTextLimit)
+
+	if data.Signatures != nil && len(data.Signatures.Names) > 0 {
+		names := slices.Clone(data.Signatures.Names)
+		if best, ok, err := fitPrefix(len(names), func(count int) {
+			data.Signatures.Names = names[:count]
+			data.OmittedSignatures = len(names) - count
+		}); err != nil || ok {
+			return best, err
+		}
 	}
-	return best, nil
+
+	tasks := slices.Clone(data.Tasks)
+	if len(tasks) > 0 {
+		if best, ok, err := fitPrefix(len(tasks), func(count int) {
+			data.Tasks = tasks[:count]
+			data.OmittedTasks = len(tasks) - count
+		}); err != nil || ok {
+			return best, err
+		}
+	}
+	return "", fmt.Errorf("personal reminder exceeds Slack's %d-character limit without list entries", slackTextLimit)
 }
 
 func taskIsOverdue(task secureframe.Task, now time.Time) bool {

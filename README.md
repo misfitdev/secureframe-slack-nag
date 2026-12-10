@@ -167,7 +167,7 @@ The nightly runs via a GitLab scheduled pipeline. To configure or adjust:
 4. Set the required Secureframe and Slack CI/CD variables listed above.
 
 Open the report link printed in the `secureframe-fixup` job log, or select
-**Browse** under job artifacts and open `secureframe-fixup/compliance-report.html`.
+**Browse** under job artifacts and open `compliance-report.html`.
 The report groups executive Secureframe compliance scores and breaks down test
 results by control domain.
 Person names and account emails link to Slack profiles using the same member

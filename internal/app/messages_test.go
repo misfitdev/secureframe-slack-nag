@@ -39,6 +39,34 @@ func TestPersonalReminderKeepsWholeTestsWithinSlackLimit(t *testing.T) {
 	}
 }
 
+func TestPersonalReminderTruncatesOversizedTaskList(t *testing.T) {
+	var reminder personalComplianceReminder
+	for i := range 200 {
+		var task secureframe.Task
+		task.Attributes.Title = fmt.Sprintf("task-%03d %s", i, strings.Repeat("a", 300))
+		reminder.tasks = append(reminder.tasks, task)
+	}
+	msg := renderReminder(t, reminder, "CHELP", time.Now())
+	if utf8.RuneCountInString(msg) > slackTextLimit || !strings.Contains(msg, "task-000") ||
+		strings.Contains(msg, "task-199") || !strings.Contains(msg, "more tasks in Secureframe") {
+		t.Fatalf("oversized task list was not reduced at a task boundary, length %d", utf8.RuneCountInString(msg))
+	}
+}
+
+func TestPersonalReminderTruncatesOversizedPolicyList(t *testing.T) {
+	var names []string
+	for i := range 200 {
+		names = append(names, fmt.Sprintf("policy-%03d %s", i, strings.Repeat("a", 300)))
+	}
+	msg := renderReminder(t, personalComplianceReminder{
+		signatures: &policySignatureReminder{names: names},
+	}, "CHELP", time.Now())
+	if utf8.RuneCountInString(msg) > slackTextLimit || !strings.Contains(msg, "policy-000") ||
+		strings.Contains(msg, "policy-199") || !strings.Contains(msg, "more policies in Secureframe") {
+		t.Fatalf("oversized policy list was not reduced at a policy boundary, length %d", utf8.RuneCountInString(msg))
+	}
+}
+
 func TestFormatDuration(t *testing.T) {
 	cases := []struct {
 		d    time.Duration

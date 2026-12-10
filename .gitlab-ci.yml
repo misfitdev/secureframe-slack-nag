@@ -13,9 +13,10 @@ secureframe-fixup-test:
   rules:
     - if: '$SCHEDULED_JOB == "secureframe-fixup"'
     - changes:
-        - secureframe-fixup/**/*
+        - "**/*"
   script:
-    - cd secureframe-fixup
+    - test -f config.yaml
+    - test -z "$(grep -n 'secureframe-fixup'"/" .gitlab-ci.yml README.md || true)"
     - test -z "$(gofmt -l .)" || (gofmt -l . && exit 1)
     - go vet ./...
     - go test ./...
@@ -27,11 +28,11 @@ secureframe-fixup:
   rules:
     - if: '$SCHEDULED_JOB == "secureframe-fixup"'
   script:
-    - cd secureframe-fixup && go run . --dry-run="${DRY_RUN:-false}" --html-report=compliance-report.html
+    - go run . --dry-run="${DRY_RUN:-false}" --html-report=compliance-report.html
   after_script:
     - |
-      if [ -f secureframe-fixup/compliance-report.html ]; then
-        echo "$CI_JOB_URL/artifacts/file/secureframe-fixup/compliance-report.html"
+      if [ -f compliance-report.html ]; then
+        echo "$CI_JOB_URL/artifacts/file/compliance-report.html"
       fi
   artifacts:
     name: compliance-report
@@ -39,4 +40,4 @@ secureframe-fixup:
     access: developer
     expire_in: 7 days
     paths:
-      - secureframe-fixup/compliance-report.html
+      - compliance-report.html

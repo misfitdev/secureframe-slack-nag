@@ -6,6 +6,8 @@ default:
 
 # Run the same formatting, vet, and test checks as CI
 check:
+    test -f config.yaml
+    test -z "$(grep -n 'secureframe-fixup'"/" .gitlab-ci.yml README.md || true)"
     test -z "$(gofmt -l .)" || (gofmt -l . && exit 1)
     go vet ./...
     go test ./...

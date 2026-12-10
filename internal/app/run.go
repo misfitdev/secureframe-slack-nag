@@ -265,7 +265,12 @@ func run(flags *flag.FlagSet, args []string, httpClient, slackHTTPClient *http.C
 			var unavailable int
 			namedPolicies, unavailable = secureframeClient.FindUnsignedPolicies(testIDs, allUsers)
 			if unavailable > 0 {
-				adminAlerts = append(adminAlerts, fmt.Sprintf("Policy signature evidence unavailable for %d acknowledgement tests.", unavailable))
+				noun := "tests"
+				if unavailable == 1 {
+					noun = "test"
+				}
+				message := fmt.Sprintf("Policy signature evidence unavailable for %d acknowledgement %s", unavailable, noun)
+				recordFailure(message, fmt.Errorf("%d evidence export(s) could not be collected", unavailable))
 			}
 		}
 	}

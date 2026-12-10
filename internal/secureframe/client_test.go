@@ -1,6 +1,9 @@
 package secureframe
 
 import (
+	"io"
+	"net/http"
+	"strings"
 	"testing"
 	"time"
 
@@ -157,6 +160,58 @@ func TestMorePages(t *testing.T) {
 		t.Run(c.name, func(t *testing.T) {
 			if got := morePages(c.collected, c.pageLen, c.total); got != c.want {
 				t.Errorf("morePages(%d, %d, %d) = %v, want %v", c.collected, c.pageLen, c.total, got, c.want)
+			}
+		})
+	}
+}
+
+func TestCollectionFetchesFailWhenPageLimitReached(t *testing.T) {
+	cases := []struct {
+		name string
+		path string
+		body string
+		run  func(*Client) error
+	}{
+		{
+			name: "users", path: "/users",
+			body: `{"data":[{"id":"U1"}],"meta":{"total":101}}`,
+			run:  func(c *Client) error { _, err := c.ActiveUsers(false); return err },
+		},
+		{
+			name: "user accounts", path: "/user_accounts",
+			body: `{"data":[{"id":"A1"}],"meta":{"total":101}}`,
+			run:  func(c *Client) error { _, err := c.UserAccounts(false); return err },
+		},
+		{
+			name: "at-risk tests", path: "/tests",
+			body: `{"data":[{"id":"T1"}],"meta":{"total":101}}`,
+			run:  func(c *Client) error { _, err := c.AtRiskTests(false); return err },
+		},
+		{
+			name: "tasks", path: "/tasks",
+			body: `{"data":[{"id":"K1","attributes":{"overdue":true}}],"meta":{"total":101}}`,
+			run:  func(c *Client) error { _, err := c.IncompleteTasks(false); return err },
+		},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			requests := 0
+			httpClient := &http.Client{Transport: testutil.RoundTripFunc(func(req *http.Request) (*http.Response, error) {
+				if req.URL.Path != tc.path {
+					t.Fatalf("request path = %q, want %q", req.URL.Path, tc.path)
+				}
+				requests++
+				return &http.Response{
+					StatusCode: http.StatusOK,
+					Body:       io.NopCloser(strings.NewReader(tc.body)),
+				}, nil
+			})}
+			err := tc.run(NewClient(httpClient, "ak", "sk"))
+			if err == nil || !strings.Contains(err.Error(), "exceeded 100 pages") {
+				t.Fatalf("page-limit error = %v", err)
+			}
+			if requests != maxPages {
+				t.Fatalf("requests = %d, want %d", requests, maxPages)
 			}
 		})
 	}

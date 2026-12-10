@@ -44,7 +44,9 @@ func IsPolicyAcknowledgementTest(title, category, status string) bool {
 
 func (c *Client) fetchPolicyAcknowledgements(testID string) ([]policyAcknowledgement, error) {
 	var exported sfTestExport
-	endpoint := secureframeAPI + "tests/" + url.PathEscape(testID) + "/exports?is_json=true"
+	// The policy acknowledgement parser consumes the default ZIP/CSV export.
+	// Requesting is_json=true would produce an incompatible JSON artifact.
+	endpoint := secureframeAPI + "tests/" + url.PathEscape(testID) + "/exports"
 	req, err := http.NewRequest(http.MethodPost, endpoint, nil)
 	if err != nil {
 		return nil, err

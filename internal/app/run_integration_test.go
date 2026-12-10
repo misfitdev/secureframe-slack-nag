@@ -56,6 +56,52 @@ admin_emails: [admin@example.com]
 	}
 }
 
+func TestRunFailsWhenPolicyEvidenceIsUnavailable(t *testing.T) {
+	t.Setenv("SECUREFRAME_ACCESS_KEY", "ak")
+	t.Setenv("SECUREFRAME_SECRET_KEY", "sk")
+	t.Setenv("SLACK_BOT_TOKEN", "")
+
+	configPath := filepath.Join(t.TempDir(), "config.yaml")
+	if err := os.WriteFile(configPath, []byte(`help_channel: CHELP
+admin_channel: CADMIN
+admin_emails: [admin@example.com]
+`), 0600); err != nil {
+		t.Fatal(err)
+	}
+	originalLog := log.Writer()
+	t.Cleanup(func() { log.SetOutput(originalLog) })
+	var logged bytes.Buffer
+	log.SetOutput(&logged)
+
+	client := &http.Client{Transport: testutil.RoundTripFunc(func(req *http.Request) (*http.Response, error) {
+		status := http.StatusOK
+		var body string
+		switch req.URL.Path {
+		case "/users":
+			body = `{"data":[{"id":"U1","attributes":{"email":"user@example.com","first_name":"Alex","last_name":"Example"}}],"meta":{"total":1}}`
+		case "/tasks":
+			body = `{"data":[],"meta":{"total":0}}`
+		case "/tests":
+			body = `{"data":[{"id":"policy-test","attributes":{"enabled":true,"health_status":"fail","resource_category":"Policy","title":"Acknowledgement of policies"}}],"meta":{"total":1}}`
+		case "/tests/policy-test/exports":
+			status = http.StatusInternalServerError
+			body = `{"error":"unavailable"}`
+		default:
+			t.Fatalf("unexpected request %s", req.URL)
+		}
+		return &http.Response{StatusCode: status, Body: io.NopCloser(strings.NewReader(body))}, nil
+	})}
+
+	flags := flag.NewFlagSet("secureframe-fixup", flag.ContinueOnError)
+	err := run(flags, []string{"--config", configPath, "--target", "users", "--output", "none"}, client, client)
+	if err == nil {
+		t.Fatal("expected unavailable policy evidence to produce a nonzero run status")
+	}
+	if !strings.Contains(logged.String(), "Policy signature evidence unavailable for 1 acknowledgement test") {
+		t.Fatalf("missing policy evidence failure: %s", &logged)
+	}
+}
+
 func TestRun_DryRunCombinesWorkIntoOneDM(t *testing.T) {
 	t.Setenv("SECUREFRAME_ACCESS_KEY", "ak")
 	t.Setenv("SECUREFRAME_SECRET_KEY", "sk")
