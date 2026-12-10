@@ -1,5 +1,6 @@
 [tools]
 go = "1.27.5"
 just = "1.59.0"
+"go:golang.org/x/vuln/cmd/govulncheck" = "1.11.0"
 
 # Secrets live in .mise.local.toml (gitignored). See .mise.local.toml.example.
