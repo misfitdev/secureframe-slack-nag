@@ -190,6 +190,20 @@ func run(flags *flag.FlagSet, args []string, httpClient, slackHTTPClient *http.C
 			emailToSlackID[slacknotify.NormalizeEmail(ua.Attributes.Email)] = ua.Attributes.ThirdPartyID
 		}
 	}
+	userCountByEmail := make(map[string]int)
+	for _, user := range allUsers {
+		if email := slacknotify.NormalizeEmail(user.Attributes.Email); email != "" {
+			userCountByEmail[email]++
+		}
+	}
+	personEmailToSlackID := maps.Clone(emailToSlackID)
+	ambiguousUserEmails := make(map[string]bool)
+	for email, count := range userCountByEmail {
+		if count > 1 {
+			delete(personEmailToSlackID, email)
+			ambiguousUserEmails[email] = true
+		}
+	}
 
 	var adminSlackIDs []string
 	if outputs["admin"] && slackAccountsAvailable {
@@ -346,7 +360,7 @@ func run(flags *flag.FlagSet, args []string, httpClient, slackHTTPClient *http.C
 
 	// --- Send notifications ---
 
-	people := buildReportPeople(cfg.SlackWorkspaceURL, emailToSlackID, userIDToSlackID, allUsers, actionableTests)
+	people := buildReportPeople(cfg.SlackWorkspaceURL, personEmailToSlackID, userIDToSlackID, ambiguousUserEmails, allUsers, actionableTests)
 	reminders := make(map[string]*personalComplianceReminder)
 	personReminder := func(slackID, name string) *personalComplianceReminder {
 		if reminders[slackID] == nil {
@@ -380,12 +394,17 @@ func run(flags *flag.FlagSet, args []string, httpClient, slackHTTPClient *http.C
 			continue
 		}
 		sid := userIDToSlackID[p.user.ID]
-		if sid == "" {
+		if sid == "" && !ambiguousUserEmails[email] {
 			sid = people.MemberID(email)
 		}
 		if sid == "" {
-			log.Printf("[warn] could not resolve %s (%s) to Slack ID", name, email)
-			adminAlerts = append(adminAlerts, fmt.Sprintf("Could not DM task reminder to %s: no Slack user account found.", name))
+			if userCountByEmail[email] > 1 {
+				log.Printf("[warn] could not resolve %s: email %s belongs to multiple Secureframe users", name, email)
+				adminAlerts = append(adminAlerts, fmt.Sprintf("Could not DM task reminder to %s: shared email %s is ambiguous.", name, email))
+			} else {
+				log.Printf("[warn] could not resolve %s (%s) to Slack ID", name, email)
+				adminAlerts = append(adminAlerts, fmt.Sprintf("Could not DM task reminder to %s: no Slack user account found.", name))
+			}
 			continue
 		}
 		reminder := personReminder(sid, name)

@@ -6,7 +6,7 @@ import (
 	"github.com/misfitdev/secureframe-slack-nag/internal/slacknotify"
 )
 
-func buildReportPeople(workspace string, emailIDs, userIDs map[string]string, users []secureframe.User, tests []testWithOwner) report.People {
+func buildReportPeople(workspace string, emailIDs, userIDs map[string]string, ambiguousEmails map[string]bool, users []secureframe.User, tests []testWithOwner) report.People {
 	p := report.NewPeople(workspace, emailIDs)
 	for _, user := range users {
 		a := user.Attributes
@@ -16,7 +16,9 @@ func buildReportPeople(workspace string, emailIDs, userIDs map[string]string, us
 			id = p.MemberID(email)
 		}
 		p.AddName(a.FirstName+" "+a.LastName, id)
-		p.AddEmail(email, id)
+		if !ambiguousEmails[email] {
+			p.AddEmail(email, id)
+		}
 	}
 	for _, item := range tests {
 		if id := userIDs[item.test.Relationships.Owner.Data.ID]; id != "" {

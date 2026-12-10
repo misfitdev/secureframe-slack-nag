@@ -159,6 +159,71 @@ admin_emails: [admin@example.com]
 	}
 }
 
+func TestRunRejectsAmbiguousEmailFallback(t *testing.T) {
+	t.Setenv("SECUREFRAME_ACCESS_KEY", "ak")
+	t.Setenv("SECUREFRAME_SECRET_KEY", "sk")
+	t.Setenv("SLACK_BOT_TOKEN", "")
+
+	configPath := filepath.Join(t.TempDir(), "config.yaml")
+	if err := os.WriteFile(configPath, []byte(`help_channel: CHELP
+admin_channel: CADMIN
+admin_emails: [admin@example.com]
+`), 0600); err != nil {
+		t.Fatal(err)
+	}
+	originalLog := log.Writer()
+	t.Cleanup(func() { log.SetOutput(originalLog) })
+	var logged bytes.Buffer
+	log.SetOutput(&logged)
+
+	client := &http.Client{Transport: testutil.RoundTripFunc(func(req *http.Request) (*http.Response, error) {
+		var body string
+		switch req.URL.Path {
+		case "/users":
+			body = `{"data":[
+				{"id":"U1","attributes":{"email":"shared@example.com","first_name":"Alex","last_name":"Example"}},
+				{"id":"U2","attributes":{"email":"shared@example.com","first_name":"Blair","last_name":"Example"}}
+			],"meta":{"total":2}}`
+		case "/tasks":
+			body = `{"data":[
+				{"id":"K1","attributes":{"title":"Alex task","owner_id":"U1","overdue":true}},
+				{"id":"K2","attributes":{"title":"Blair task","owner_id":"U2","overdue":true}}
+			],"meta":{"total":2}}`
+		case "/tests":
+			body = `{"data":[],"meta":{"total":0}}`
+		case "/user_accounts":
+			body = `{"data":[
+				{"id":"A2","attributes":{"email":"shared@example.com","vendor_name":"Slack","third_party_id":"USLACK2"},"relationships":{"company_user":{"data":{"id":"U2"}}}},
+				{"id":"AA","attributes":{"email":"admin@example.com","vendor_name":"Slack","third_party_id":"UADMIN"}}
+			],"meta":{"total":2}}`
+		default:
+			t.Fatalf("unexpected request %s", req.URL)
+		}
+		return &http.Response{StatusCode: http.StatusOK, Body: io.NopCloser(strings.NewReader(body))}, nil
+	})}
+
+	flags := flag.NewFlagSet("secureframe-fixup", flag.ContinueOnError)
+	if err := run(flags, []string{"--config", configPath, "--target", "users", "--output", "dm,admin"}, client, client); err != nil {
+		t.Fatal(err)
+	}
+	if strings.Count(logged.String(), "[dry-run] DM ") != 1 {
+		t.Fatalf("expected only the directly linked user to receive a reminder: %s", &logged)
+	}
+	const recipient = "[dry-run] DM Blair Example (USLACK2)"
+	_, dm, found := strings.Cut(logged.String(), recipient)
+	if !found {
+		t.Fatalf("missing Blair reminder: %s", &logged)
+	}
+	dm, _, _ = strings.Cut(dm, "[dry-run] channel")
+	if !strings.Contains(dm, "Blair task") || strings.Contains(dm, "Alex task") {
+		t.Fatalf("ambiguous fallback leaked Alex's task into Blair's reminder: %s", dm)
+	}
+	wantAlert := "Could not DM task reminder to Alex Example: shared email shared@example.com is ambiguous."
+	if !strings.Contains(logged.String(), wantAlert) {
+		t.Fatalf("missing ambiguous-recipient admin alert %q: %s", wantAlert, &logged)
+	}
+}
+
 func TestRun_DryRunCombinesWorkIntoOneDM(t *testing.T) {
 	t.Setenv("SECUREFRAME_ACCESS_KEY", "ak")
 	t.Setenv("SECUREFRAME_SECRET_KEY", "sk")
