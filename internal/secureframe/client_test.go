@@ -73,6 +73,28 @@ func TestFetchActiveUsers_DecodesAndStopsPaginating(t *testing.T) {
 	}
 }
 
+func TestGetRejectsOversizedResponse(t *testing.T) {
+	client := NewClient(&http.Client{Transport: testutil.RoundTripFunc(func(*http.Request) (*http.Response, error) {
+		return &http.Response{
+			StatusCode: http.StatusOK,
+			Body:       io.NopCloser(strings.NewReader(strings.Repeat("x", maxAPIResponseBytes+1))),
+		}, nil
+	})}, "ak", "sk")
+	var result any
+	err := client.get("https://api.secureframe.com/users", &result)
+	if err == nil || !strings.Contains(err.Error(), "response exceeded") {
+		t.Fatalf("oversized response error = %v", err)
+	}
+}
+
+func TestAPIErrorExcerptIsBounded(t *testing.T) {
+	body := []byte(strings.Repeat("x", maxAPIErrorBytes+100))
+	got := apiErrorExcerpt(body)
+	if len(got) > maxAPIErrorBytes+len("…") || !strings.HasSuffix(got, "…") {
+		t.Fatalf("error excerpt length = %d, suffix = %q", len(got), got[len(got)-3:])
+	}
+}
+
 func TestFetchIncompleteTasks_FiltersByCompletionAndWindow(t *testing.T) {
 	soon := time.Now().Add(48 * time.Hour).UTC().Format(time.RFC3339)
 	far := time.Now().Add(30 * 24 * time.Hour).UTC().Format(time.RFC3339)

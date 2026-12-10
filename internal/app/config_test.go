@@ -49,7 +49,9 @@ func TestIsChannelID(t *testing.T) {
 	if !isChannelID("C123") || !isChannelID("G123") {
 		t.Error("C/G prefixes should be channel IDs")
 	}
-	if isChannelID("U123") || isChannelID("") {
-		t.Error("user/empty should not be channel IDs")
+	for _, id := range []string{"U123", "", "C 123", "C123>", "c123"} {
+		if isChannelID(id) {
+			t.Errorf("invalid channel ID accepted: %q", id)
+		}
 	}
 }

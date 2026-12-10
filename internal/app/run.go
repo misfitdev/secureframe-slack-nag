@@ -173,7 +173,7 @@ func run(flags *flag.FlagSet, args []string, httpClient, slackHTTPClient *http.C
 
 	userIDToSlackID := make(map[string]string)
 	for _, ua := range slackAccounts {
-		if ua.Attributes.VendorName == "Slack" && ua.Attributes.ThirdPartyID != "" {
+		if ua.Attributes.VendorName == "Slack" && slacknotify.ValidMemberID(ua.Attributes.ThirdPartyID) {
 			if ua.Relationships.CompanyUser.Data.ID != "" {
 				userIDToSlackID[ua.Relationships.CompanyUser.Data.ID] = ua.Attributes.ThirdPartyID
 				if *verbose {
@@ -184,22 +184,17 @@ func run(flags *flag.FlagSet, args []string, httpClient, slackHTTPClient *http.C
 	}
 	nameToUserID := uniqueUserIDsByName(allUsers)
 
-	emailToUser := make(map[string]secureframe.User)
-	for _, u := range allUsers {
-		emailToUser[strings.ToLower(u.Attributes.Email)] = u
-	}
-
 	emailToSlackID := make(map[string]string)
 	for _, ua := range slackAccounts {
-		if ua.Attributes.VendorName == "Slack" && ua.Attributes.ThirdPartyID != "" && ua.Attributes.Email != "" {
-			emailToSlackID[strings.ToLower(ua.Attributes.Email)] = ua.Attributes.ThirdPartyID
+		if ua.Attributes.VendorName == "Slack" && slacknotify.ValidMemberID(ua.Attributes.ThirdPartyID) && ua.Attributes.Email != "" {
+			emailToSlackID[slacknotify.NormalizeEmail(ua.Attributes.Email)] = ua.Attributes.ThirdPartyID
 		}
 	}
 
 	var adminSlackIDs []string
 	if outputs["admin"] && slackAccountsAvailable {
 		for _, email := range cfg.AdminEmails {
-			sid, ok := emailToSlackID[strings.ToLower(email)]
+			sid, ok := emailToSlackID[slacknotify.NormalizeEmail(email)]
 			if !ok {
 				return fmt.Errorf("admin email %s not found in Slack accounts - cannot continue without admin Slack access", email)
 			}
@@ -294,13 +289,12 @@ func run(flags *flag.FlagSet, args []string, httpClient, slackHTTPClient *http.C
 
 	notifier := slacknotify.New(slackHTTPClient, slackToken, *dryRun)
 
-	issuesByEmail := make(map[string]*personIssues)
+	issuesByUserID := make(map[string]*personIssues)
 	if targets["users"] {
 		for _, u := range allUsers {
-			a := u.Attributes
 			tasks := userTasks[u.ID]
 			if _, hasPolicyReminder := policyReminders[u.ID]; len(tasks) > 0 || hasPolicyReminder {
-				issuesByEmail[a.Email] = &personIssues{user: u, tasks: tasks}
+				issuesByUserID[u.ID] = &personIssues{user: u, tasks: tasks}
 			}
 		}
 	}
@@ -362,9 +356,10 @@ func run(flags *flag.FlagSet, args []string, httpClient, slackHTTPClient *http.C
 	}
 
 	var personnelLines []string
-	for _, email := range sortedKeys(issuesByEmail) {
-		p := issuesByEmail[email]
+	for _, userID := range sortedKeys(issuesByUserID) {
+		p := issuesByUserID[userID]
 		a := p.user.Attributes
+		email := slacknotify.NormalizeEmail(a.Email)
 		name := strings.TrimSpace(a.FirstName + " " + a.LastName)
 		if name == "" {
 			name = email

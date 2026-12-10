@@ -1,5 +1,16 @@
-secureframe-fixup
+# Beads / Dolt local state
+.dolt/
+*.db
+.beads-credential-key
+
+# Secrets and local overrides
+.env
 .mise.local.toml
+
+# Build output and cache
+/secureframe-fixup
+/dist/
+/.build/
 
 # Run artifacts: contain employee names and compliance status
 *.log

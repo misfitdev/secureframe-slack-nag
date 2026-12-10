@@ -102,6 +102,63 @@ admin_emails: [admin@example.com]
 	}
 }
 
+func TestRunDoesNotMergePeopleWithDuplicateEmails(t *testing.T) {
+	t.Setenv("SECUREFRAME_ACCESS_KEY", "ak")
+	t.Setenv("SECUREFRAME_SECRET_KEY", "sk")
+	t.Setenv("SLACK_BOT_TOKEN", "")
+
+	configPath := filepath.Join(t.TempDir(), "config.yaml")
+	if err := os.WriteFile(configPath, []byte(`help_channel: CHELP
+admin_channel: CADMIN
+admin_emails: [admin@example.com]
+`), 0600); err != nil {
+		t.Fatal(err)
+	}
+	originalLog := log.Writer()
+	t.Cleanup(func() { log.SetOutput(originalLog) })
+	var logged bytes.Buffer
+	log.SetOutput(&logged)
+
+	client := &http.Client{Transport: testutil.RoundTripFunc(func(req *http.Request) (*http.Response, error) {
+		var body string
+		switch req.URL.Path {
+		case "/users":
+			body = `{"data":[
+				{"id":"U1","attributes":{"email":"shared@example.com","first_name":"Alex","last_name":"Example"}},
+				{"id":"U2","attributes":{"email":"shared@example.com","first_name":"Blair","last_name":"Example"}}
+			],"meta":{"total":2}}`
+		case "/tasks":
+			body = `{"data":[
+				{"id":"K1","attributes":{"title":"Alex task","owner_id":"U1","overdue":true}},
+				{"id":"K2","attributes":{"title":"Blair task","owner_id":"U2","overdue":true}}
+			],"meta":{"total":2}}`
+		case "/tests":
+			body = `{"data":[],"meta":{"total":0}}`
+		case "/user_accounts":
+			body = `{"data":[
+				{"id":"A1","attributes":{"email":"shared@example.com","vendor_name":"Slack","third_party_id":"USLACK1"},"relationships":{"company_user":{"data":{"id":"U1"}}}},
+				{"id":"A2","attributes":{"email":"shared@example.com","vendor_name":"Slack","third_party_id":"USLACK2"},"relationships":{"company_user":{"data":{"id":"U2"}}}}
+			],"meta":{"total":2}}`
+		default:
+			t.Fatalf("unexpected request %s", req.URL)
+		}
+		return &http.Response{StatusCode: http.StatusOK, Body: io.NopCloser(strings.NewReader(body))}, nil
+	})}
+
+	flags := flag.NewFlagSet("secureframe-fixup", flag.ContinueOnError)
+	if err := run(flags, []string{"--config", configPath, "--target", "users", "--output", "dm"}, client, client); err != nil {
+		t.Fatal(err)
+	}
+	for _, want := range []string{"DM Alex Example (USLACK1)", "Alex task", "DM Blair Example (USLACK2)", "Blair task"} {
+		if !strings.Contains(logged.String(), want) {
+			t.Errorf("dry-run output missing %q: %s", want, &logged)
+		}
+	}
+	if strings.Count(logged.String(), "[dry-run] DM ") != 2 {
+		t.Fatalf("expected two distinct reminders: %s", &logged)
+	}
+}
+
 func TestRun_DryRunCombinesWorkIntoOneDM(t *testing.T) {
 	t.Setenv("SECUREFRAME_ACCESS_KEY", "ak")
 	t.Setenv("SECUREFRAME_SECRET_KEY", "sk")

@@ -113,9 +113,18 @@ func morePages(collected, pageLen, total int) bool {
 }
 
 const (
-	sfMaxAttempts   = 4
-	sfRetryBaseWait = 2 * time.Second
+	sfMaxAttempts       = 4
+	sfRetryBaseWait     = 2 * time.Second
+	maxAPIResponseBytes = 16 << 20
+	maxAPIErrorBytes    = 4 << 10
 )
+
+func apiErrorExcerpt(body []byte) string {
+	if len(body) <= maxAPIErrorBytes {
+		return string(body)
+	}
+	return string(body[:maxAPIErrorBytes]) + "…"
+}
 
 // get issues an authenticated GET, retrying rate limits and server errors
 // with linear backoff so one transient failure does not abort the nightly.
@@ -138,16 +147,19 @@ func (c *Client) get(url string, out any) error {
 			lastErr = fmt.Errorf("executing request: %w", err)
 			continue
 		}
-		body, readErr := io.ReadAll(resp.Body)
+		body, readErr := io.ReadAll(io.LimitReader(resp.Body, maxAPIResponseBytes+1))
 		resp.Body.Close()
+		if len(body) > maxAPIResponseBytes {
+			return fmt.Errorf("secureframe API response exceeded %d bytes", maxAPIResponseBytes)
+		}
 
 		switch {
 		case resp.StatusCode == http.StatusTooManyRequests || resp.StatusCode >= 500:
-			lastErr = fmt.Errorf("secureframe API returned %d for %s: %s", resp.StatusCode, url, string(body))
+			lastErr = fmt.Errorf("secureframe API returned %d for %s: %s", resp.StatusCode, url, apiErrorExcerpt(body))
 			log.Printf("[warn] %v (attempt %d/%d)", lastErr, attempt, sfMaxAttempts)
 			continue
 		case resp.StatusCode != http.StatusOK:
-			return fmt.Errorf("secureframe API returned %d for %s: %s", resp.StatusCode, url, string(body))
+			return fmt.Errorf("secureframe API returned %d for %s: %s", resp.StatusCode, url, apiErrorExcerpt(body))
 		case readErr != nil:
 			lastErr = fmt.Errorf("reading response: %w", readErr)
 			continue

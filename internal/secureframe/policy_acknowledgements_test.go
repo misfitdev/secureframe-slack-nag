@@ -73,3 +73,16 @@ Other Person,In scope,,,No Outstanding Task,,
 		t.Fatalf("unexpected named policy findings: %+v", got)
 	}
 }
+
+func TestPolicyExportStatusRejectsOversizedResponse(t *testing.T) {
+	httpClient := &http.Client{Transport: testutil.RoundTripFunc(func(*http.Request) (*http.Response, error) {
+		return &http.Response{
+			StatusCode: http.StatusOK,
+			Body:       io.NopCloser(strings.NewReader(strings.Repeat("x", maxAPIResponseBytes+1))),
+		}, nil
+	})}
+	_, err := NewClient(httpClient, "ak", "sk").fetchPolicyAcknowledgements("test-id")
+	if err == nil || !strings.Contains(err.Error(), "size limit") {
+		t.Fatalf("oversized export status error = %v", err)
+	}
+}

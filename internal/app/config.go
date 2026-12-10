@@ -3,12 +3,15 @@ package app
 import (
 	"fmt"
 	"os"
+	"regexp"
 	"strings"
 
 	"go.yaml.in/yaml/v3"
 
 	"github.com/misfitdev/secureframe-slack-nag/internal/report"
 )
+
+var slackChannelID = regexp.MustCompile(`^[CG][A-Z0-9]+$`)
 
 // config is the parsed structure of config.yaml.
 type config struct {
@@ -19,7 +22,7 @@ type config struct {
 	SlackWorkspaceURL string   `yaml:"slack_workspace_url"`
 }
 
-func isChannelID(id string) bool { return len(id) > 0 && (id[0] == 'C' || id[0] == 'G') }
+func isChannelID(id string) bool { return slackChannelID.MatchString(id) }
 
 func (c *config) validate() error {
 	var errs []string

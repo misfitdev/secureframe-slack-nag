@@ -61,9 +61,12 @@ func (c *Client) fetchPolicyAcknowledgements(testID string) ([]policyAcknowledge
 		resp.Body.Close()
 		return nil, fmt.Errorf("creating evidence export: HTTP %d", resp.StatusCode)
 	}
-	err = json.NewDecoder(resp.Body).Decode(&exported)
+	body, readErr := io.ReadAll(io.LimitReader(resp.Body, maxAPIResponseBytes+1))
 	resp.Body.Close()
-	if err != nil {
+	if readErr != nil || len(body) > maxAPIResponseBytes {
+		return nil, fmt.Errorf("export status could not be read within the size limit")
+	}
+	if err := json.Unmarshal(body, &exported); err != nil {
 		return nil, fmt.Errorf("decoding export status: %w", err)
 	}
 

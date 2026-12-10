@@ -14,7 +14,6 @@ import (
 	"github.com/misfitdev/secureframe-slack-nag/internal/slacknotify"
 )
 
-var slackMemberID = regexp.MustCompile(`^[UW][A-Z0-9]+$`)
 var reportEmail = regexp.MustCompile(`[A-Za-z0-9._%+'-]+@[A-Za-z0-9-]+(?:\.[A-Za-z0-9-]+)+`)
 
 type People struct {
@@ -72,7 +71,7 @@ func (p People) AddName(name, id string) {
 }
 
 func (p People) profileURL(id string) string {
-	if p.workspace == "" || !slackMemberID.MatchString(id) {
+	if p.workspace == "" || !slacknotify.ValidMemberID(id) {
 		return ""
 	}
 	return p.workspace + "/team/" + id
@@ -115,7 +114,7 @@ func (p People) AddMissingSlackProfiles(httpClient *http.Client, token, summary 
 	matches := make(map[string]candidate)
 	for _, member := range members {
 		email := slacknotify.NormalizeEmail(member.Profile.Email)
-		if !missing[email] || !slackMemberID.MatchString(member.ID) {
+		if !missing[email] || !slacknotify.ValidMemberID(member.ID) {
 			continue
 		}
 		current, found := matches[email]
