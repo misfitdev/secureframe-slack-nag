@@ -1,7 +1,5 @@
 [tools]
-go = "1.26"
-lefthook = "2"
-sd = "1" # used by `just hooks`
-slsa-verifier = "2" # verify release provenance
+go = "1.27.5"
+just = "1.59.0"
 
 # Secrets live in .mise.local.toml (gitignored). See .mise.local.toml.example.

@@ -1,0 +1,9 @@
+*Secureframe · {{ .Status }}*
+{{ .Link }}{{ .Frameworks }}
+Owner · {{ slackText .Owner }}
+{{ .Timing }}
+{{- if .Action }}
+Next step · {{ .Action }}
+{{- else }}
+Open the test to review evidence and remediation steps.
+{{- end }}

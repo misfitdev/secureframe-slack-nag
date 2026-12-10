@@ -1,0 +1,42 @@
+# Required CI/CD variables (set in GitLab → Settings → CI/CD → Variables):
+#   SECUREFRAME_ACCESS_KEY  - Secureframe API access key
+#   SECUREFRAME_SECRET_KEY  - Secureframe API secret key
+#   SLACK_BOT_TOKEN         - Slack bot token (xoxb-...)
+#   SCHEDULED_JOB           - Set to "secureframe-fixup" in the pipeline schedule trigger
+#   DRY_RUN                 - Set to "true" for a manual test run that sends no notifications (defaults to false)
+
+# Quality gate: runs on any change to this directory and ahead of every
+# scheduled run, so a broken build can never reach the live send job.
+secureframe-fixup-test:
+  image: golang:1.27.5-alpine3.25
+  stage: test
+  rules:
+    - if: '$SCHEDULED_JOB == "secureframe-fixup"'
+    - changes:
+        - secureframe-fixup/**/*
+  script:
+    - cd secureframe-fixup
+    - test -z "$(gofmt -l .)" || (gofmt -l . && exit 1)
+    - go vet ./...
+    - go test ./...
+
+secureframe-fixup:
+  image: golang:1.27.5-alpine3.25
+  stage: test
+  needs: [secureframe-fixup-test]
+  rules:
+    - if: '$SCHEDULED_JOB == "secureframe-fixup"'
+  script:
+    - cd secureframe-fixup && go run . --dry-run="${DRY_RUN:-false}" --html-report=compliance-report.html
+  after_script:
+    - |
+      if [ -f secureframe-fixup/compliance-report.html ]; then
+        echo "$CI_JOB_URL/artifacts/file/secureframe-fixup/compliance-report.html"
+      fi
+  artifacts:
+    name: compliance-report
+    when: always
+    access: developer
+    expire_in: 7 days
+    paths:
+      - secureframe-fixup/compliance-report.html

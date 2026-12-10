@@ -1,0 +1,34 @@
+Greetings! 👋
+
+One or more personal compliance issues have been identified that need your attention. Please review them as soon as you’re able.
+{{- if .PersonalCount }}
+
+*Your Secureframe tasks ({{ .PersonalCount }})*
+{{- range .Tasks }}
+• {{ slackText .Title }}{{ with .Timing }} · {{ . }}{{ end }}
+{{- end }}
+{{- with .Signatures }}
+• *Sign your assigned policies*{{ with .Timing }} · {{ . }}{{ end }}
+{{- range .Names }}
+  – {{ slackText . }}
+{{- end }}
+{{- end }}
+<https://app.secureframe.com/onboard/employee|Open your tasks in Secureframe>
+{{- end }}
+{{- if .OwnedTestCount }}
+
+*Secureframe tests you own ({{ .OwnedTestCount }})*
+{{- range .OwnedTests }}
+• {{ .Link }}{{ .Frameworks }} · {{ .Status }} · {{ .Timing }}
+{{- with .Action }}
+  Next step · {{ . }}
+{{- end }}
+{{- end }}
+{{- if .OmittedOwnedTests }}
+_{{ .OmittedOwnedTests }} more in Secureframe._ <https://app.secureframe.com/tests|Open Secureframe Tests> to review the rest.
+{{- end }}
+{{- end }}
+
+If you have any questions, ask in <#{{ .HelpChannel }}>.
+
+Thanks! 👍

@@ -1,5 +1,4 @@
-# Copy to .mise.local.toml (gitignored) and fill in. mise loads [env] on cd.
-# See the README "Secrets" section for how to obtain these.
+# Copy to .mise.local.toml (gitignored) and fill in real values.
 [env]
 SECUREFRAME_ACCESS_KEY = ""
 SECUREFRAME_SECRET_KEY = ""

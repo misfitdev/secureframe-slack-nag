@@ -1,0 +1,224 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="light">
+  <title>Compliance Report</title>
+  <style>
+    :root {
+      color: #17283c;
+      background: #f3f6f8;
+      font: 100%/1.55 system-ui, sans-serif;
+      --navy: #142538;
+      --muted: #52667a;
+      --line: #d8e1e8;
+      --link: #075985;
+    }
+    * { box-sizing: border-box; }
+    body { margin: 0; }
+    ::selection { color: var(--navy); background: #d2efe8; }
+    :focus-visible { outline: 3px solid #087ca6; outline-offset: 3px; }
+    .frame { width: min(72rem, calc(100% - 3rem)); margin-inline: auto; }
+    .masthead { background: var(--navy); color: #fff; border-bottom: 4px solid #6ed4bc; }
+    .masthead .frame {
+      display: flex; flex-wrap: wrap; align-items: end; justify-content: space-between;
+      gap: 1rem 2rem; padding-block: 2.7rem 2.25rem;
+    }
+    h1, h2, h3, p { margin: 0; }
+    h1 { font-size: 2.65rem; line-height: 1.12; letter-spacing: -.035em; }
+    .report-meta { color: #bed2df; font-size: .88rem; font-variant-numeric: tabular-nums; }
+    main { padding-block: 2.2rem 4rem; }
+    h2 { font-size: 1.47rem; line-height: 1.25; letter-spacing: -.025em; }
+    .intro { margin-top: .35rem; color: var(--muted); }
+    .green { --ink: #126344; --tint: #e4f4eb; --fill: #28865e; }
+    .yellow { --ink: #784a04; --tint: #fff1d0; --fill: #ba7810; }
+    .red { --ink: #972b3e; --tint: #fce9ed; --fill: #bd4257; }
+    .unscored { --ink: #52667a; --tint: #edf1f5; --fill: #8798aa; }
+    .legend { display: flex; flex-wrap: wrap; gap: .4rem .75rem; margin: .7rem 0 0; padding: 0; list-style: none; }
+    .legend li { display: flex; align-items: center; gap: .35rem; font-size: .82rem; color: var(--ink); }
+    .legend li::before { content: ""; inline-size: .62rem; block-size: .62rem; border-radius: 50%; background: var(--fill); }
+    .score-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 19rem), 1fr)); gap: 1rem; margin-top: 1rem; }
+    .score-area { padding: 1.1rem 1.2rem; border: 1px solid var(--line); border-radius: .8rem; background: #fff; min-width: 0; }
+    .score-area h3 { margin-bottom: .55rem; font-size: 1.12rem; }
+    .check { padding-block: .65rem; }
+    .check + .check { border-top: 1px solid var(--line); }
+    .check:last-child { padding-bottom: 0; }
+    .check-name { font-weight: 650; color: var(--navy); }
+    .score-value { display: flex; align-items: center; flex-wrap: wrap; gap: .25rem .55rem; margin-top: .26rem; line-height: 1.35; }
+    .score-badge {
+      display: inline-block; min-width: 4.25rem; padding: .32rem .55rem; border-radius: .38rem;
+      text-align: center; font-weight: 750; color: var(--ink); background: var(--tint);
+      font-variant-numeric: tabular-nums; white-space: nowrap;
+    }
+    .ratio, .unit { font-size: .82rem; color: var(--muted); font-variant-numeric: tabular-nums; }
+    .unit { margin-top: .28rem; }
+    meter { display: block; inline-size: 100%; block-size: .46rem; margin-top: .45rem; border: 0; background: #e9eef2; border-radius: .25rem; }
+    meter::-webkit-meter-bar { background: #e9eef2; border: 0; border-radius: .25rem; }
+    meter::-webkit-meter-optimum-value { background: var(--fill); border-radius: .25rem; }
+    meter::-moz-meter-bar { background: var(--fill); border-radius: .25rem; }
+    .all-clear {
+      display: grid; justify-items: center; align-content: center;
+      min-height: 24rem; padding: 2rem 1.2rem 2.5rem; border: 1px solid #b2d8ca;
+      border-radius: .8rem; background: #e5f4eb; color: #12574d; text-align: center;
+    }
+    .all-clear svg { width: min(100%, 16rem); height: auto; margin-bottom: .5rem; }
+    .all-clear h2 { font-size: 1.85rem; }
+    .all-clear p { margin-top: .35rem; }
+    .findings, .breakdowns { margin-top: 2.4rem; }
+    .matrices { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 28rem), 1fr)); gap: 1rem; margin-top: .75rem; align-items: start; }
+    .matrix { min-width: 0; border: 1px solid var(--line); border-radius: .8rem; background: #fff; }
+    .matrix summary { padding: .8rem 1rem; }
+    .table-wrap { padding: 0 .75rem .55rem; }
+    table { width: 100%; border-collapse: collapse; table-layout: fixed; font-size: .87rem; }
+    th, td { padding: .62rem .4rem; vertical-align: middle; text-align: left; overflow-wrap: anywhere; }
+    thead th { background: #edf2f6; color: var(--muted); font-size: .76rem; line-height: 1.3; }
+    tbody th, tbody td { border-bottom: 1px solid #e9edf1; }
+    tbody tr:last-child th, tbody tr:last-child td { border-bottom: 0; }
+    .matrix .score-value { margin: 0; }
+    .no-gap { color: var(--muted); }
+    .detail-group { margin-top: 1.2rem; }
+    .detail-group h3 { color: var(--navy); font-size: 1.03rem; }
+    .detail-group.alerts h3 { color: #854010; }
+    .detail { margin-top: .65rem; background: #fff; border: 1px solid var(--line); border-radius: .55rem; scroll-margin-top: 1rem; }
+    .detail:target { border-color: #087ca6; }
+    summary { padding: .64rem .95rem; cursor: pointer; font-weight: 650; }
+    summary:hover { color: var(--link); }
+    .detail ul { margin: 0; padding: 0 1rem .55rem 2.15rem; }
+    .detail-note { margin: 0 1rem .5rem; color: var(--muted); }
+    .detail li { padding: .39rem .2rem; overflow-wrap: anywhere; }
+    .detail li + li { border-top: 1px solid #e9edf1; }
+    .detail a { color: var(--link); text-underline-offset: .17em; }
+    @media (max-width: 38rem) {
+      .frame { width: calc(100% - 2rem); }
+      .masthead .frame { padding-block: 1.6rem 1.35rem; }
+      h1 { font-size: 1.9rem; }
+      main { padding-top: 1.4rem; }
+      .score-area { padding: 1rem; }
+      .table-wrap { padding-inline: .5rem; }
+      .matrix .score-value { gap: .2rem; }
+      .matrix .score-badge { min-width: 0; }
+    }
+  </style>
+</head>
+<body>
+  <header class="masthead">
+    <div class="frame">
+      <h1>Compliance Report</h1>
+      <p class="report-meta">{{.Scope}} · <time datetime="{{.GeneratedISO}}">{{.Generated}}</time></p>
+    </div>
+  </header>
+  <main class="frame">
+    {{if .AllClear}}
+    <section class="all-clear" aria-labelledby="all-clear">
+      <svg viewBox="0 0 280 206" role="img" aria-label="A capybara in a party hat blowing a party horn">
+        <g fill="none" stroke-linecap="round" stroke-width="4">
+          <path d="M46 56l-8-11m17 66-15 1m30-82 1-10m136 25 10-11m15 37 11 2m-13-54 5-9" stroke="#287758"/>
+          <path d="M44 83l-12 4m61-64 5-11m123 99 10 8m13-76 12-5" stroke="#bf831b"/>
+        </g>
+        <g stroke="#21382e" stroke-linecap="round" stroke-linejoin="round" stroke-width="4">
+          <path d="M61 159c-7-18 7-55 32-66 16-7 34-4 49 8l34 67c-9 14-33 20-58 17l-46-5c-13-2-17-13-11-21Z" fill="#ab7651"/>
+          <path d="M92 177c-4 8 2 15 10 15h28c9 0 13-6 10-11l-14-8m28 3c-1 8 6 14 16 14h17c8 0 12-6 8-12l-14-11" fill="#ab7651"/>
+          <path d="M120 108c-12-6-17-19-12-34 5-21 19-31 41-30 21 1 31 9 38 22l16 9c13 6 15 23 3 34-11 10-41 12-66 7l-17-2Z" fill="#c69465"/>
+          <path d="M120 75c-10-2-15-8-15-16 0-10 12-13 19-5l6 8" fill="#a96e4b"/>
+          <path d="M128 50l16-34 26 32c-12 5-25 6-42 2Z" fill="#62b68e"/>
+          <path d="M138 34l18 2m-22 7 29 2" stroke="#e4f4eb" stroke-width="3"/>
+          <circle cx="144" cy="14" r="5.5" fill="#e7b84c"/>
+          <path d="M199 83l5 2m-29-7v1m24 22c-3 2-7 3-10 2m-60 33c8-5 17-5 21 1 4 7-6 16-14 18" fill="none"/>
+          <path d="M205 98l31-12 7 10-36 9Z" fill="#edbd51"/>
+          <path d="M237 86c8-7 20-3 22 4 2 7-6 11-11 6" fill="none" stroke="#287758"/>
+        </g>
+      </svg>
+      <h2 id="all-clear">Wow! Good job. All green!</h2>
+      <p>All checks in this report are clear.</p>
+    </section>
+    {{else}}
+    {{if .Scores.Areas}}
+    <section aria-labelledby="overview">
+      <h2 id="overview">Executive overview</h2>
+      <ul class="legend" aria-label="Score thresholds">
+        <li class="green">Green 100%</li>
+        <li class="yellow">Yellow 80% to below 100%</li>
+        <li class="red">Red &lt;80%</li>
+        <li class="unscored">Gray means no score</li>
+      </ul>
+      <div class="score-grid">
+        {{range .Scores.Areas}}
+        <section class="score-area">
+          <h3>{{.Name}}</h3>
+          {{range .Checks}}
+          <div class="check">
+            <p class="check-name">{{.Name}}</p>
+            {{template "score-value" .Score}}
+            {{if .Score.Total}}<meter class="{{.Score.Status}}" min="0" max="{{.Score.Total}}" value="{{.Score.Passed}}" aria-hidden="true"></meter>{{end}}
+            <p class="unit">{{.Unit}}</p>
+          </div>
+          {{end}}
+        </section>
+        {{end}}
+      </div>
+    </section>
+    {{end}}
+    {{if .Scores.Breakdowns}}
+    <section class="breakdowns" aria-labelledby="breakdowns">
+      <h2 id="breakdowns">Compliance by group</h2>
+      <div class="matrices">
+        {{range .Scores.Breakdowns}}
+        <details class="matrix" open>
+          <summary>{{.Name}}</summary>
+          <div class="table-wrap">
+            <table aria-label="{{.Name}}">
+              <thead><tr><th scope="col">{{.By}}</th>{{range .Columns}}<th scope="col">{{.}}</th>{{end}}</tr></thead>
+              <tbody>
+                {{range .Rows}}
+                <tr>
+                  <th scope="row">{{.Name}}</th>
+                  {{range .Scores}}<td>{{if .HasGap}}{{template "score-value" .}}{{else}}<span class="no-gap" aria-label="No reportable gap">—</span>{{end}}</td>{{end}}
+                </tr>
+                {{end}}
+              </tbody>
+            </table>
+          </div>
+        </details>
+        {{end}}
+      </div>
+    </section>
+    {{end}}
+    {{if .HasFindings}}
+    <section class="findings" aria-labelledby="details">
+      <h2 id="details">Finding details</h2>
+      <p class="intro">Expand a finding to see the affected records.</p>
+      {{range .Groups}}{{if .Sections}}
+      <section class="detail-group {{.Kind}}" aria-labelledby="finding-{{.Kind}}">
+      <h3 id="finding-{{.Kind}}">{{.Name}}</h3>
+      {{range .Sections}}
+      <details class="detail">
+        <summary>{{.Title}} ({{len .Items}})</summary>
+        {{if eq .Title "Policy signatures needed"}}
+        <p class="detail-note">Policy names come from available test evidence. <a href="https://app.secureframe.com/personnel" target="_blank" rel="noopener noreferrer">Secureframe Personnel</a> shows the complete list of assigned policies.</p>
+        {{end}}
+        <ul>
+          {{range .Items}}
+          <li>{{range .}}{{if .URL}}<a href="{{.URL}}" target="_blank" rel="noopener noreferrer">{{.Text}}</a>{{else}}{{.Text}}{{end}}{{end}}</li>
+          {{end}}
+        </ul>
+      </details>
+      {{end}}
+      </section>
+      {{end}}{{end}}
+    </section>
+    {{end}}
+    {{end}}
+  </main>
+</body>
+</html>
+{{define "score-value"}}
+<div class="score-value">
+  {{if .Total}}
+  <span class="score-badge {{.Status}}">{{.Percent}}%</span>
+  <span class="ratio">{{.Passed}} / {{.Total}}</span>
+  {{else}}
+  <span class="score-badge unscored">No data</span>
+  {{end}}
+</div>
+{{end}}
