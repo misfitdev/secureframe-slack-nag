@@ -1,0 +1,7 @@
+help_channel: C00000000
+compliance_channel: C00000000
+
+admin_channel: C00000000
+admin_emails:
+  - tdewitt@buf.build
+slack_workspace_url: https://SLACK_STUB.slack.com

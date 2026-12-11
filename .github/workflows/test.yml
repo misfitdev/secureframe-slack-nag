@@ -10,12 +10,24 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
-      - uses: actions/setup-go@v6
+      - uses: actions/setup-go@v7
         with:
           go-version-file: go.mod
-      - name: gofmt
+      - name: Repository checks
+        run: |
+          test -f config.yaml
+          test -z "$(grep -n 'secureframe-fixup'"/" .gitlab-ci.yml README.md || true)"
+      - name: Formatting
         run: |
           files=$(gofmt -l .)
-          if [ -n "$files" ]; then echo "gofmt needed:"; echo "$files"; exit 1; fi
+          if [ -n "$files" ]; then
+            echo "gofmt needed:"
+            echo "$files"
+            exit 1
+          fi
       - run: go vet ./...
       - run: go test ./...
+      - name: Vulnerability scan
+        run: |
+          go install golang.org/x/vuln/cmd/govulncheck@v1.11.0
+          govulncheck ./...

@@ -1,0 +1,23 @@
+{{- define "heading" -}}
+  {{- if eq .Title "Needs attention" -}}Report and delivery issues · {{ countLabel .Count "alert" "alerts" }}
+  {{- else if eq .Title "At-risk tests" -}}Secureframe controls needing action · {{ countLabel .Count "test" "tests" }}
+  {{- else if eq .Title "Policy signatures needed" -}}Secureframe policies to sign · {{ countLabel .Count "person" "people" }}
+  {{- else if eq .Title "Personnel compliance issues" -}}Secureframe task reminders · {{ countLabel .Count "person" "people" }}
+  {{- else -}}{{ .Title }} · {{ countLabel .Count "finding" "findings" }}
+  {{- end -}}
+{{- end -}}
+
+*Daily compliance report*
+{{- with .ArtifactURL }}
+<{{ . }}|Open the full compliance report>
+{{- end }}
+{{- range .Sections }}
+
+*{{ template "heading" . }}*
+{{- range .Lines }}
+• {{ . }}
+{{- end }}
+{{- if .More }}
+_{{ .More }} more in the full report._
+{{- end }}
+{{- end }}

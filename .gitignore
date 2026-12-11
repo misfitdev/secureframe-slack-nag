@@ -1,5 +1,4 @@
-
-# Beads / Dolt files (added by bd init)
+# Beads / Dolt local state
 .dolt/
 *.db
 .beads-credential-key
@@ -8,12 +7,12 @@
 .env
 .mise.local.toml
 
-# Deployment config (Slack channel/user IDs; copy from config.example.yaml)
-config.yaml
-
-# Build output
-/sf-nag
+# Build output and cache
+/secureframe-fixup
 /dist/
-
-# Build cache
 /.build/
+
+# Run artifacts: contain employee names and compliance status
+*.log
+tasks.json
+compliance-report.html

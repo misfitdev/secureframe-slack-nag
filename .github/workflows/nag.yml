@@ -1,33 +1,53 @@
 name: nag
 
-# Requires a committed config.yaml (copy from config.example.yaml) and these
-# repository secrets: SECUREFRAME_ACCESS_KEY, SECUREFRAME_SECRET_KEY,
-# SLACK_BOT_TOKEN. Scheduled runs send notifications; manual runs default to a
-# dry run.
-
 on:
   schedule:
-    - cron: "17 15 * * 1-5" # weekdays 15:17 UTC
+    - cron: "17 15 * * 1-5" # weekdays at 15:17 UTC
   workflow_dispatch:
     inputs:
       dry_run:
-        description: Dry run (no Slack messages sent)
+        description: Dry run (preview without sending Slack messages)
         type: boolean
         default: true
+
+permissions:
+  contents: read
 
 jobs:
   nag:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
-      - uses: actions/setup-go@v6
+      - uses: actions/setup-go@v7
         with:
           go-version-file: go.mod
-      - name: Check config present
-        run: test -f config.yaml || { echo "config.yaml is required: copy config.example.yaml, fill in channel/admin IDs, and force-add it (it is gitignored by default)."; exit 1; }
+      - name: Repository checks
+        run: |
+          test -f config.yaml
+          files=$(gofmt -l .)
+          if [ -n "$files" ]; then
+            echo "gofmt needed:"
+            echo "$files"
+            exit 1
+          fi
+          go vet ./...
+          go test ./...
+      - name: Vulnerability scan
+        run: |
+          go install golang.org/x/vuln/cmd/govulncheck@v1.11.0
+          govulncheck ./...
       - name: Run nag
         env:
+          DRY_RUN: ${{ github.event_name == 'workflow_dispatch' && inputs.dry_run || false }}
           SECUREFRAME_ACCESS_KEY: ${{ secrets.SECUREFRAME_ACCESS_KEY }}
           SECUREFRAME_SECRET_KEY: ${{ secrets.SECUREFRAME_SECRET_KEY }}
           SLACK_BOT_TOKEN: ${{ secrets.SLACK_BOT_TOKEN }}
-        run: go run ./cmd/sf-nag --dry-run=${{ inputs.dry_run || false }}
+        run: go run . --dry-run="$DRY_RUN" --skip-policy-reminders --html-report=compliance-report.html
+      - name: Upload compliance report
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: compliance-report
+          path: compliance-report.html
+          if-no-files-found: ignore
+          retention-days: 7

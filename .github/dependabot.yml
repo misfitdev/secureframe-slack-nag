@@ -5,7 +5,6 @@ updates:
     schedule:
       interval: weekly
     groups:
-      # minor+patch grouped into one PR; majors arrive separately for review
       go-deps:
         patterns: ["*"]
         update-types: ["minor", "patch"]
