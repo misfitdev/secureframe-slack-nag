@@ -455,7 +455,7 @@ func run(flags *flag.FlagSet, args []string, httpClient, slackHTTPClient *http.C
 			reminder := personReminder(item.ownerSlackID, item.ownerName)
 			reminder.tests = append(reminder.tests, item)
 		}
-		if !outputs["channel"] || !testEscalates(item) {
+		if !cfg.complianceEscalationsEnabled() || !outputs["channel"] || !testEscalates(item) {
 			continue
 		}
 		if cfg.ComplianceChannel == "" {

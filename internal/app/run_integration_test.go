@@ -263,6 +263,8 @@ func TestRun_DryRunCombinesWorkIntoOneDM(t *testing.T) {
 
 	configPath := filepath.Join(t.TempDir(), "config.yaml")
 	if err := os.WriteFile(configPath, []byte(`help_channel: CHELP
+compliance_channel: CCOMPLIANCE
+compliance_escalations: false
 admin_channel: CADMIN
 admin_emails: [admin@example.com]
 slack_workspace_url: https://example.slack.com
@@ -274,7 +276,7 @@ slack_workspace_url: https://example.slack.com
 	t.Cleanup(func() { log.SetOutput(originalLog) })
 	flags := flag.NewFlagSet("secureframe-fixup", flag.ContinueOnError)
 	reportPath := filepath.Join(t.TempDir(), "compliance-report.html")
-	args := []string{"--config", configPath, "--target", "all", "--output", "dm,admin", "--html-report", reportPath}
+	args := []string{"--config", configPath, "--target", "all", "--output", "all", "--html-report", reportPath}
 	var logOutput bytes.Buffer
 	log.SetOutput(&logOutput)
 
@@ -320,6 +322,10 @@ slack_workspace_url: https://example.slack.com
 	}
 	if strings.Contains(logOutput.String(), "DM UADMIN") {
 		t.Error("the daily digest should be sent to the admin channel")
+	}
+	if strings.Contains(logOutput.String(), "[dry-run] channel CCOMPLIANCE") ||
+		strings.Contains(logOutput.String(), "Compliance channel is unset") {
+		t.Fatalf("disabled compliance escalation produced a post or warning:\n%s", &logOutput)
 	}
 	const recipient = "[dry-run] DM Alex Example (USTAFF)"
 	logged := logOutput.String()

@@ -68,6 +68,7 @@ All runtime settings live in `config.yaml`. The file is checked into the repo.
 |-------|-------------|
 | `help_channel` | Slack channel ID referenced in messages (renders as a clickable link) |
 | `compliance_channel` | Slack channel ID for escalation posts (optional; skipped escalations become admin alerts) |
+| `compliance_escalations` | Whether to send one compliance-channel post per urgent/failing test (default `true`) |
 | `admin_channel` | Slack channel ID for the combined compliance summary + operational alerts |
 | `admin_emails` | Email addresses for admin mentions. Each must match a Slack account when Secureframe account data is available. |
 | `slack_workspace_url` | Slack workspace origin for person links in the HTML report |
