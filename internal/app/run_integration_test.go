@@ -102,6 +102,38 @@ admin_emails: [admin@example.com]
 	}
 }
 
+func TestRunCanSkipPolicyReminders(t *testing.T) {
+	t.Setenv("SECUREFRAME_ACCESS_KEY", "ak")
+	t.Setenv("SECUREFRAME_SECRET_KEY", "sk")
+	t.Setenv("SLACK_BOT_TOKEN", "")
+
+	configPath := filepath.Join(t.TempDir(), "config.yaml")
+	if err := os.WriteFile(configPath, []byte(`help_channel: CHELP
+admin_channel: CADMIN
+admin_emails: [admin@example.com]
+`), 0600); err != nil {
+		t.Fatal(err)
+	}
+	client := &http.Client{Transport: testutil.RoundTripFunc(func(req *http.Request) (*http.Response, error) {
+		var body string
+		switch req.URL.Path {
+		case "/users":
+			body = `{"data":[{"id":"U1","attributes":{"email":"user@example.com","first_name":"Alex","last_name":"Example"}}],"meta":{"total":1}}`
+		case "/tasks":
+			body = `{"data":[{"id":"K1","attributes":{"title":"Accept policies","owner_id":"U1","task_type":"user_accepted_policies","overdue":true}}],"meta":{"total":1}}`
+		default:
+			t.Fatalf("policy skip made unexpected request %s", req.URL)
+		}
+		return &http.Response{StatusCode: http.StatusOK, Body: io.NopCloser(strings.NewReader(body))}, nil
+	})}
+
+	flags := flag.NewFlagSet("secureframe-fixup", flag.ContinueOnError)
+	err := run(flags, []string{"--config", configPath, "--target", "users", "--output", "none", "--skip-policy-reminders"}, client, client)
+	if err != nil {
+		t.Fatal(err)
+	}
+}
+
 func TestRunDoesNotMergePeopleWithDuplicateEmails(t *testing.T) {
 	t.Setenv("SECUREFRAME_ACCESS_KEY", "ak")
 	t.Setenv("SECUREFRAME_SECRET_KEY", "sk")

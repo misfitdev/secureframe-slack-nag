@@ -1,0 +1,53 @@
+name: nag
+
+on:
+  schedule:
+    - cron: "17 15 * * 1-5" # weekdays at 15:17 UTC
+  workflow_dispatch:
+    inputs:
+      dry_run:
+        description: Dry run (preview without sending Slack messages)
+        type: boolean
+        default: true
+
+permissions:
+  contents: read
+
+jobs:
+  nag:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-go@v7
+        with:
+          go-version-file: go.mod
+      - name: Repository checks
+        run: |
+          test -f config.yaml
+          files=$(gofmt -l .)
+          if [ -n "$files" ]; then
+            echo "gofmt needed:"
+            echo "$files"
+            exit 1
+          fi
+          go vet ./...
+          go test ./...
+      - name: Vulnerability scan
+        run: |
+          go install golang.org/x/vuln/cmd/govulncheck@v1.11.0
+          govulncheck ./...
+      - name: Run nag
+        env:
+          DRY_RUN: ${{ github.event_name == 'workflow_dispatch' && inputs.dry_run || false }}
+          SECUREFRAME_ACCESS_KEY: ${{ secrets.SECUREFRAME_ACCESS_KEY }}
+          SECUREFRAME_SECRET_KEY: ${{ secrets.SECUREFRAME_SECRET_KEY }}
+          SLACK_BOT_TOKEN: ${{ secrets.SLACK_BOT_TOKEN }}
+        run: go run . --dry-run="$DRY_RUN" --skip-policy-reminders --html-report=compliance-report.html
+      - name: Upload compliance report
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: compliance-report
+          path: compliance-report.html
+          if-no-files-found: ignore
+          retention-days: 7

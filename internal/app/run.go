@@ -48,13 +48,14 @@ func Run() error {
 
 func run(flags *flag.FlagSet, args []string, httpClient, slackHTTPClient *http.Client) error {
 	var (
-		configPath  = flags.String("config", "config.yaml", "Path to config file")
-		dryRun      = flags.Bool("dry-run", true, "Preview only: no notifications")
-		verbose     = flags.Bool("verbose", false, "Log every record returned from Secureframe")
-		target      = flags.String("target", "all", "Resources to process: all | none | comma list of users,tests")
-		output      = flags.String("output", "all", "Notification paths: all | none | comma list of dm,channel,admin")
-		htmlReport  = flags.String("html-report", "", "Write a standalone compliance report to this path")
-		templateDir = flags.String("template-dir", "", "Directory of optional output template overrides")
+		configPath          = flags.String("config", "config.yaml", "Path to config file")
+		dryRun              = flags.Bool("dry-run", true, "Preview only: no notifications")
+		verbose             = flags.Bool("verbose", false, "Log every record returned from Secureframe")
+		target              = flags.String("target", "all", "Resources to process: all | none | comma list of users,tests")
+		output              = flags.String("output", "all", "Notification paths: all | none | comma list of dm,channel,admin")
+		htmlReport          = flags.String("html-report", "", "Write a standalone compliance report to this path")
+		templateDir         = flags.String("template-dir", "", "Directory of optional output template overrides")
+		skipPolicyReminders = flags.Bool("skip-policy-reminders", false, "Skip policy-signature evidence, reminders, and summary findings")
 	)
 	flags.Usage = func() {
 		fmt.Fprintf(os.Stderr, "Usage: secureframe-fixup [flags]\n\n")
@@ -231,6 +232,9 @@ func run(flags *flag.FlagSet, args []string, httpClient, slackHTTPClient *http.C
 			continue
 		}
 		if t.Attributes.TaskType == secureframe.PolicyAcknowledgementTask {
+			if *skipPolicyReminders {
+				continue
+			}
 			if inScopeUserIDs[ownerID] {
 				pendingPolicyUsers[ownerID] = true
 				if previous, exists := policyReminders[ownerID]; t.ReminderDue(now) &&
@@ -256,7 +260,7 @@ func run(flags *flag.FlagSet, args []string, httpClient, slackHTTPClient *http.C
 
 	var namedPolicies map[string][]string
 	scoreTests := *htmlReport != "" && targets["tests"]
-	checkPolicySignatures := targets["users"] && usersAvailable
+	checkPolicySignatures := targets["users"] && usersAvailable && !*skipPolicyReminders
 	var testScores secureframe.TestScores
 	if scoreTests || checkPolicySignatures {
 		testScores, err = secureframeClient.TestScores()

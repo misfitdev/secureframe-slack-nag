@@ -30,7 +30,7 @@ secureframe-fixup:
   rules:
     - if: '$SCHEDULED_JOB == "secureframe-fixup"'
   script:
-    - go run . --dry-run="${DRY_RUN:-false}" --html-report=compliance-report.html
+    - go run . --dry-run="${DRY_RUN:-false}" --skip-policy-reminders --html-report=compliance-report.html
   after_script:
     - |
       if [ -f compliance-report.html ]; then

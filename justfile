@@ -17,6 +17,6 @@ check:
 dry-run *args:
     go run . {{args}}
 
-# Live run — sends notifications (what the nightly runs)
+# Live run — sends notifications (what the weekday schedule runs)
 run *args:
     go run . --dry-run=false {{args}}
