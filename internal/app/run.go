@@ -86,13 +86,6 @@ func run(flags *flag.FlagSet, args []string, httpClient, slackHTTPClient *http.C
 		log.Println("--target none: nothing to do")
 		return nil
 	}
-	needsSlackAccounts := outputs["admin"] || outputs["dm"]
-	if (targets["users"] || targets["tests"] || needsSlackAccounts) && (accessKey == "" || secretKey == "") {
-		return fmt.Errorf("SECUREFRAME_ACCESS_KEY and SECUREFRAME_SECRET_KEY must be set")
-	}
-	if !*dryRun && (needsSlackAccounts || (outputs["channel"] && targets["tests"])) && slackToken == "" {
-		return fmt.Errorf("SLACK_BOT_TOKEN must be set")
-	}
 
 	// --- Load config ---
 
@@ -103,6 +96,16 @@ func run(flags *flag.FlagSet, args []string, httpClient, slackHTTPClient *http.C
 	if err := cfg.validate(); err != nil {
 		return err
 	}
+
+	needsSlackAccounts := outputs["admin"] || outputs["dm"]
+	if (targets["users"] || targets["tests"] || needsSlackAccounts) && (accessKey == "" || secretKey == "") {
+		return fmt.Errorf("SECUREFRAME_ACCESS_KEY and SECUREFRAME_SECRET_KEY must be set")
+	}
+	needsComplianceChannel := outputs["channel"] && targets["tests"] && cfg.ComplianceChannel != ""
+	if !*dryRun && (needsSlackAccounts || needsComplianceChannel) && slackToken == "" {
+		return fmt.Errorf("SLACK_BOT_TOKEN must be set")
+	}
+
 	outputTemplates, err := templates.Load(*templateDir)
 	if err != nil {
 		return err
@@ -455,11 +458,7 @@ func run(flags *flag.FlagSet, args []string, httpClient, slackHTTPClient *http.C
 			reminder := personReminder(item.ownerSlackID, item.ownerName)
 			reminder.tests = append(reminder.tests, item)
 		}
-		if !cfg.complianceEscalationsEnabled() || !outputs["channel"] || !testEscalates(item) {
-			continue
-		}
-		if cfg.ComplianceChannel == "" {
-			adminAlerts = append(adminAlerts, fmt.Sprintf("Compliance channel is unset. Escalation skipped for %s’s test %q.", slacknotify.Text(item.ownerName), slacknotify.Text(a.Title)))
+		if !outputs["channel"] || cfg.ComplianceChannel == "" || !testEscalates(item) {
 			continue
 		}
 		message, err := templates.Text(outputTemplates.ComplianceAlert, describeTest(item))

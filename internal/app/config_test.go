@@ -26,23 +26,6 @@ func TestConfigValidate_Happy(t *testing.T) {
 	}
 }
 
-func TestComplianceEscalationsDefaultEnabled(t *testing.T) {
-	if !validConfig().complianceEscalationsEnabled() {
-		t.Fatal("omitting compliance_escalations should preserve enabled behavior")
-	}
-	enabled := true
-	c := validConfig()
-	c.ComplianceEscalations = &enabled
-	if !c.complianceEscalationsEnabled() {
-		t.Fatal("compliance_escalations: true should enable escalation posts")
-	}
-	disabled := false
-	c.ComplianceEscalations = &disabled
-	if c.complianceEscalationsEnabled() {
-		t.Fatal("compliance_escalations: false should disable escalation posts")
-	}
-}
-
 func TestConfigValidate_Rejects(t *testing.T) {
 	cases := map[string]func(*config){
 		"missing help_channel":                func(c *config) { c.HelpChannel = "" },

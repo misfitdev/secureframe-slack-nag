@@ -263,8 +263,6 @@ func TestRun_DryRunCombinesWorkIntoOneDM(t *testing.T) {
 
 	configPath := filepath.Join(t.TempDir(), "config.yaml")
 	if err := os.WriteFile(configPath, []byte(`help_channel: CHELP
-compliance_channel: CCOMPLIANCE
-compliance_escalations: false
 admin_channel: CADMIN
 admin_emails: [admin@example.com]
 slack_workspace_url: https://example.slack.com
@@ -323,7 +321,7 @@ slack_workspace_url: https://example.slack.com
 	if strings.Contains(logOutput.String(), "DM UADMIN") {
 		t.Error("the daily digest should be sent to the admin channel")
 	}
-	if strings.Contains(logOutput.String(), "[dry-run] channel CCOMPLIANCE") ||
+	if strings.Count(logOutput.String(), "[dry-run] channel ") != 1 ||
 		strings.Contains(logOutput.String(), "Compliance channel is unset") {
 		t.Fatalf("disabled compliance escalation produced a post or warning:\n%s", &logOutput)
 	}

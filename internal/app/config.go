@@ -15,19 +15,14 @@ var slackChannelID = regexp.MustCompile(`^[CG][A-Z0-9]+$`)
 
 // config is the parsed structure of config.yaml.
 type config struct {
-	HelpChannel           string   `yaml:"help_channel"`
-	ComplianceChannel     string   `yaml:"compliance_channel"`
-	ComplianceEscalations *bool    `yaml:"compliance_escalations"`
-	AdminChannel          string   `yaml:"admin_channel"`
-	AdminEmails           []string `yaml:"admin_emails"`
-	SlackWorkspaceURL     string   `yaml:"slack_workspace_url"`
+	HelpChannel       string   `yaml:"help_channel"`
+	ComplianceChannel string   `yaml:"compliance_channel"`
+	AdminChannel      string   `yaml:"admin_channel"`
+	AdminEmails       []string `yaml:"admin_emails"`
+	SlackWorkspaceURL string   `yaml:"slack_workspace_url"`
 }
 
 func isChannelID(id string) bool { return slackChannelID.MatchString(id) }
-
-func (c config) complianceEscalationsEnabled() bool {
-	return c.ComplianceEscalations == nil || *c.ComplianceEscalations
-}
 
 func (c *config) validate() error {
 	var errs []string
